@@ -106,16 +106,42 @@ button{touch-action:manipulation}
   function cur(){if(!st.cur[st.i])st.cur[st.i]={w:EX[st.i].w,r:EX[st.i].r};return st.cur[st.i];}
   function show(id){var a=['s-day','s-set','s-rest','s-list'],k;for(k=0;k<a.length;k++)$(a[k]).hidden=a[k]!==id;window.scrollTo(0,0);}
 
-  /* Sample numbers only: this page is public. Real ones will come from the app later. */
-  var DAY={sample:true,m:[{n:'Kalorie',v:1650,g:2500,u:'',c:'#F5C400'},{n:'Białko',v:95,g:150,u:' g',c:'#62C08E'},{n:'Kreatyna',v:3,g:5,u:' g',c:'#FFFFFF'}]};
+  /* Real numbers come from a private script address kept in the link after "#" (never in this public code). */
+  var DKEY='zegarek-dzien-1',LKEY='zegarek-link-1',SAMPLE={d:'',kcal:1650,kMin:2300,kMax:2500,p:95,pGoal:150,crea:3,cGoal:5};
+  var link='',day=null,dayErr='',busy=false;
   function el(t,x){var d=document.createElement(t);if(x!=null)d.textContent=x;return d;}
+  function two(n){return ('0'+n).slice(-2);}
+  function iso(d){return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate());}
+  function initLink(){
+    var m=/^#([A-Za-z0-9_-]{20,})$/.exec(location.hash||'');
+    try{link=m?m[1]:(localStorage.getItem(LKEY)||'');if(m)localStorage.setItem(LKEY,link);day=JSON.parse(localStorage.getItem(DKEY)||'null');}catch(e){link=m?m[1]:'';}
+  }
+  function fetchDay(){
+    if(!link||busy)return;busy=true;
+    fetch('https://script.google.com/macros/s/'+link+'/exec').then(function(r){return r.json();}).then(function(j){
+      busy=false;
+      if(!j||!j.d){dayErr='brak danych';}
+      else{dayErr='';day=j;try{localStorage.setItem(DKEY,JSON.stringify(j));}catch(e){}}
+      if(!$('s-day').hidden)drawDay();
+    }).catch(function(){busy=false;dayErr='brak sieci';if(!$('s-day').hidden)drawDay();});
+  }
   function drawDay(){
-    var box=$('meters'),k,m,w,r,b,bar,f;box.textContent='';
-    $('dsrc').textContent=DAY.sample?'przykład':'';
-    for(k=0;k<DAY.m.length;k++){
-      m=DAY.m[k];w=el('div');w.className='m';r=el('div');r.appendChild(el('span',m.n));
-      b=el('b',fmt(m.v));b.appendChild(el('i',' / '+fmt(m.g)+m.u));r.appendChild(b);w.appendChild(r);
-      bar=el('section');bar.className='bar';f=el('u');f.style.width=Math.min(100,m.v/m.g*100)+'%';f.style.background=m.c;
+    var x=link?day:SAMPLE,box=$('meters'),lab=$('dsrc'),t,M,k,m,w,r,b,bar,f;box.textContent='';lab.style.color='';
+    if(!link)lab.textContent='przykład';
+    else if(!x)lab.textContent=dayErr||'wczytuję…';
+    else{
+      t=new Date(x.t||0);
+      if(x.d!==iso(new Date())){lab.textContent='z '+(+x.d.slice(8))+'.'+x.d.slice(5,7);lab.style.color='#EC7467';}
+      else lab.textContent=(dayErr?'offline ':'')+t.getHours()+':'+two(t.getMinutes());
+    }
+    x=x||{kcal:0,kMin:0,kMax:0,p:0,pGoal:0,crea:0,cGoal:0};
+    M=[{n:'Kcal',v:x.kcal,g:x.kMin||x.kMax,t:x.kMin&&x.kMax?x.kMin+'–'+x.kMax:x.kMax||'–',c:'#F5C400'},
+       {n:'Białko',v:Math.round(x.p),g:x.pGoal,t:(x.pGoal||'–')+' g',c:'#62C08E'},
+       {n:'Kreatyna',v:x.crea,g:x.cGoal,t:(x.cGoal||'–')+' g',c:'#FFFFFF'}];
+    for(k=0;k<M.length;k++){
+      m=M[k];w=el('div');w.className='m';r=el('div');r.appendChild(el('span',m.n));
+      b=el('b',fmt(m.v));b.appendChild(el('i',' / '+fmt(m.t)));r.appendChild(b);w.appendChild(r);
+      bar=el('section');bar.className='bar';f=el('u');f.style.width=(m.g?Math.min(100,m.v/m.g*100):0)+'%';f.style.background=m.c;
       bar.appendChild(f);w.appendChild(bar);box.appendChild(w);
     }
     show('s-day');
@@ -179,12 +205,16 @@ button{touch-action:manipulation}
   on('undo',function(){st.sets.pop();st.restEnd=0;store();drawSet();});
   on('plus',function(){st.restEnd=Math.max(st.restEnd,Date.now())+30000;store();tick();});
   on('prev',function(){move(-1);});on('next',function(){move(1);});
-  on('list',drawList);on('back',drawDay);on('home',drawDay);on('train',drawSet);
+  on('list',drawList);on('back',openDay);on('home',openDay);on('train',drawSet);
   on('clear',function(){var o=st.opens;st=fresh();st.opens=o;store();drawList();});
 
-  load();st.opens++;store();
-  if(st.restEnd)drawRest();else drawDay();
+  function openDay(){drawDay();fetchDay();}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)fetchDay();});
+
+  load();st.opens++;store();initLink();
+  if(st.restEnd)drawRest();else openDay();
   setInterval(tick,250);
+  setInterval(function(){if(!document.hidden&&!$('s-day').hidden)fetchDay();},60000);
 })();
 </script>
 </body>
