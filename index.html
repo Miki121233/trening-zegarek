@@ -30,6 +30,13 @@ button{touch-action:manipulation}
 .clock{text-align:center;font-size:62px;font-weight:700;line-height:1.05;padding:2px 0}
 .clock.over{color:#62C08E}
 .sub{text-align:center;font-size:14px;color:#A3ABAE;padding-bottom:6px}
+.m{padding:3px 4px 5px}
+.m div{display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap}
+.m span{font-size:14px;color:#A3ABAE}
+.m b{font-size:23px;font-weight:700;line-height:1.15}
+.m i{font-style:normal;font-size:13px;font-weight:500;color:#A3ABAE}
+.bar{height:6px;border-radius:3px;background:#2A2E32;overflow:hidden}
+.bar u{display:block;height:6px;border-radius:3px;background:#F5C400}
 .line{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:6px 4px;border-bottom:1px solid #2A2E32}
 .line b{font-weight:600;text-align:right}
 .ok{color:#62C08E}.no{color:#EC7467}
@@ -37,7 +44,13 @@ button{touch-action:manipulation}
 </head>
 <body>
 
-<div id="s-set">
+<div id="s-day" hidden>
+  <div class="head"><div class="name">Dziś</div><div class="set" id="dsrc"></div></div>
+  <div id="meters"></div>
+  <div class="nav"><button type="button" id="train" style="flex:2;background:#F5C400;color:#15191B;font-weight:700">Trening</button><button type="button" id="list">Serie</button></div>
+</div>
+
+<div id="s-set" hidden>
   <div class="head"><div class="name" id="name"></div><div class="set" id="setno"></div></div>
   <div class="row">
     <button type="button" id="w-" aria-label="Mniej kilogramów">−</button>
@@ -50,7 +63,7 @@ button{touch-action:manipulation}
     <button type="button" id="r+" aria-label="Więcej powtórzeń">+</button>
   </div>
   <button type="button" class="main" id="save">Zapisz serię</button>
-  <div class="nav"><button type="button" id="prev" aria-label="Poprzednie ćwiczenie">‹</button><button type="button" id="list">Lista</button><button type="button" id="next" aria-label="Następne ćwiczenie">›</button></div>
+  <div class="nav"><button type="button" id="prev" aria-label="Poprzednie ćwiczenie">‹</button><button type="button" id="home">Dziś</button><button type="button" id="next" aria-label="Następne ćwiczenie">›</button></div>
 </div>
 
 <div id="s-rest" hidden>
@@ -91,7 +104,22 @@ button{touch-action:manipulation}
   function fmt(x){return String(x).replace('.',',');}
   function count(i){var c=0,k;for(k=0;k<st.sets.length;k++)if(st.sets[k].i===i)c++;return c;}
   function cur(){if(!st.cur[st.i])st.cur[st.i]={w:EX[st.i].w,r:EX[st.i].r};return st.cur[st.i];}
-  function show(id){var a=['s-set','s-rest','s-list'],k;for(k=0;k<a.length;k++)$(a[k]).hidden=a[k]!==id;window.scrollTo(0,0);}
+  function show(id){var a=['s-day','s-set','s-rest','s-list'],k;for(k=0;k<a.length;k++)$(a[k]).hidden=a[k]!==id;window.scrollTo(0,0);}
+
+  /* Sample numbers only: this page is public. Real ones will come from the app later. */
+  var DAY={sample:true,m:[{n:'Kalorie',v:1650,g:2500,u:'',c:'#F5C400'},{n:'Białko',v:95,g:150,u:' g',c:'#62C08E'},{n:'Kreatyna',v:3,g:5,u:' g',c:'#FFFFFF'}]};
+  function el(t,x){var d=document.createElement(t);if(x!=null)d.textContent=x;return d;}
+  function drawDay(){
+    var box=$('meters'),k,m,w,r,b,bar,f;box.textContent='';
+    $('dsrc').textContent=DAY.sample?'przykład':'';
+    for(k=0;k<DAY.m.length;k++){
+      m=DAY.m[k];w=el('div');w.className='m';r=el('div');r.appendChild(el('span',m.n));
+      b=el('b',fmt(m.v));b.appendChild(el('i',' / '+fmt(m.g)+m.u));r.appendChild(b);w.appendChild(r);
+      bar=el('section');bar.className='bar';f=el('u');f.style.width=Math.min(100,m.v/m.g*100)+'%';f.style.background=m.c;
+      bar.appendChild(f);w.appendChild(bar);box.appendChild(w);
+    }
+    show('s-day');
+  }
 
   function drawSet(){
     var e=EX[st.i],c=cur(),n=count(st.i);
@@ -151,11 +179,11 @@ button{touch-action:manipulation}
   on('undo',function(){st.sets.pop();st.restEnd=0;store();drawSet();});
   on('plus',function(){st.restEnd=Math.max(st.restEnd,Date.now())+30000;store();tick();});
   on('prev',function(){move(-1);});on('next',function(){move(1);});
-  on('list',drawList);on('back',drawSet);
+  on('list',drawList);on('back',drawDay);on('home',drawDay);on('train',drawSet);
   on('clear',function(){var o=st.opens;st=fresh();st.opens=o;store();drawList();});
 
   load();st.opens++;store();
-  if(st.restEnd)drawRest();else drawSet();
+  if(st.restEnd)drawRest();else drawDay();
   setInterval(tick,250);
 })();
 </script>
